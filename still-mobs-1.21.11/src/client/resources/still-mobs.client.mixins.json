@@ -1,0 +1,19 @@
+{
+	"required": true,
+	"package": "com.totemnik.client.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"ClientLevelMixin",
+		"EntityRenderDispatcherMixin",
+		"EntityRenderStateMixin",
+		"LivingEntityMixin",
+		"ModelFeatureRendererMixin",
+		"ModelPartAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

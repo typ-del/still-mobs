@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"package": "com.totemnik.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"LivingEntityServerMixin",
+		"MannequinInvoker",
+		"ProjectileMixin",
+		"ServerLevelMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
