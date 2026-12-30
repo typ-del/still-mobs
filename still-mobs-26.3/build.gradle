@@ -1,0 +1,119 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+repositories {
+	// Add repositories to retrieve artifacts from in here.
+	// You should only use this when depending on other mods because
+	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
+	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
+	// for more information about repositories.
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"still-mobs" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+fabricApi {
+	configureDataGeneration {
+		client = true
+		modId = "still-mobs"
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API. This is technically optional, but you probably want it anyway.
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+// Packs every .ogg from assets/music and assets/sounds and writes sounds.json for them.
+def generateSounds = tasks.register("generateSounds") {
+	def music = file("src/main/resources/assets/music")
+	def effects = file("src/main/resources/assets/sounds")
+	def out = layout.buildDirectory.dir("generated/still-sounds")
+	inputs.files(fileTree(music), fileTree(effects))
+	outputs.dir(out)
+
+	doLast {
+		def root = new File(out.get().asFile, "assets/still-mobs")
+		root.deleteDir()
+		root.mkdirs()
+		def events = [:]
+		[["music", music], ["effect", effects]].each { kind, dir ->
+			(dir.listFiles() ?: [] as File[]).findAll { it.name.toLowerCase(Locale.ROOT).endsWith(".ogg") }.sort().each { source ->
+				// Minecraft only accepts lowercase letters, digits, _ . - in file names.
+				def name = source.name[0..-5].toLowerCase(Locale.ROOT).replaceAll(/[^a-z0-9_.-]/, "_")
+				def target = new File(root, "sounds/$kind/${name}.ogg")
+				target.parentFile.mkdirs()
+				java.nio.file.Files.copy(source.toPath(), target.toPath())
+				events["$kind/$name".toString()] = [sounds: [[name: "still-mobs:$kind/$name".toString(), stream: true]]]
+			}
+		}
+		new File(root, "sounds.json").text = groovy.json.JsonOutput.toJson(events)
+	}
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+
+	// The raw folders are not loaded by Minecraft; generateSounds (below) packs them properly.
+	exclude "assets/music/**", "assets/sounds/**"
+	from(generateSounds)
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+	// if it is present.
+	// If you remove this line, sources will not be generated.
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_$projectName"}
+	}
+}
+
+// configure the maven publication
+publishing {
+	publications {
+		create("mavenJava", MavenPublication) {
+			from components.java
+		}
+	}
+
+	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
+	repositories {
+		// Add repositories to publish to here.
+		// Notice: This block does NOT have the same function as the block in the top level.
+		// The repositories here will be used for publishing your artifact, not for
+		// retrieving dependencies.
+	}
+}
